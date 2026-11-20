@@ -1,0 +1,6 @@
+/social-login
+/node_modules
+/dist
+.env.development
+.env.production
+
