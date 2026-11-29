@@ -6,10 +6,11 @@ import helmet from "helmet";
 import { AppError, globalErrorHandeling } from './common/utilities/globalErrorHandeling';
 import authRouter from "./modules/auth/auth.controller";
 import connectionDB from "./DB/connectionDB";
-import {redisConnection} from "./common/service/redis.service.js";
+import {redisConnection} from "./common/service/redis.service";
 import userRouter from "./modules/users/user.controller";
-
-
+import postRouter from "./modules/posts/post.controller";
+import { CloudinaryService } from "./common/service/vercel.service";
+import { Readable } from 'stream';
 
 
 
@@ -42,6 +43,35 @@ await redisConnection.connectionRedis()
 
 app.use("/auth", authRouter)
 app.use("/user", userRouter)
+app.use("/posts",postRouter)
+app.get("/upload/*path",async (req:Request, res:Response, next:NextFunction)=>{
+  const {path}=req.params as {path: string[]}
+  const public_id = path.join("/")
+
+  const{download}=req.query
+
+  const result = await CloudinaryService.getResource(public_id)
+
+  const response = await fetch(result.secure_url);
+  if (!response.ok || !response.body) {
+    throw new AppError("File not found",404)
+    
+  }
+
+
+
+  res.setHeader("Cross-Origin-Resorce-Policy","cross-origin")
+  res.setHeader("Content-Disposition",`attachment; filename="${path.pop()}.${result.format}"`)
+
+  if(download && download=="true"){
+    res.setHeader("Content-Type",response.headers.get("Content-Type")??"application/octet-stream")
+  }
+  
+  
+  Readable.fromWeb(response.body as any).pipe(res)
+  
+
+})
 
 app.get("/",(req:Request,res:Response)=> res.status(200).json("Welcome to my Saraha app .. 🤗"));
 

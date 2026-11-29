@@ -73,17 +73,42 @@ settings:{
 //     // }
 // });
 
-userSchema.pre("save", async function () {
+userSchema.pre("save", async function (this: HydratedDocument<IUser & {is_new: boolean}>) {
     console.log("=========== pre save hook==========");
-    console.log(this);
-    this.password = hashSync(this.password, 12)
+    console.log(this.modifiedPaths());
+    this.is_new = this.isNew
+    if (this.modifiedPaths().includes("password")) {
+        this.password = hashSync(this.password, 12)
+    }
 });
 
-// userSchema.post("save", async function () {
-//     console.log("=========== post save hook==========");
-//     console.log(this);
-//     await sendEmail({ to: this.email, subject: "confirm email", html: email_template })
-// });
+userSchema.post("save", async function () {
+    console.log("=========== post save hook==========");
+    console.log(this);
+    const that = this as HydratedDocument<IUser & {is_new: boolean}>
+    if(that.is_new){
+        await sendEmail({ to: this.email, subject: "confirm email"})
+    }
+});
+
+//auth.service.ts
+// model.findOne({fName:"Hadeer", paranoid:true })  ** if paranoid true it goes to if condition
+
+userSchema.pre(["findOne","find"], async function() {
+    console.log("=========== findOne hook==========");
+    console.log(this);
+    const Query = this.getQuery()
+    const {paranoid,...rest} = Query
+
+    if (paranoid) {
+        this.setQuery({...rest}) // it updates the condition sent in findOne
+        console.log(this.getQuery());
+        
+    }else{
+        this.setQuery({...rest, isDeleted:{$exists: false}});
+        console.log(this.getQuery());
+    }
+});
 
 // userSchema.post("validate", async function () {
 //     console.log("============ post validate hook==========");
@@ -94,3 +119,9 @@ export type UserDocument = HydratedDocument<IUser>
 const userModel = (mongoose.models.User as mongoose.Model<IUser> )|| mongoose.model<IUser>("User",userSchema)
 
 export default userModel
+
+//Set up Agent Toolkit for AWS by following instructions:
+//https://raw.githubusercontent.com/aws/agent-toolkit-for-aws/refs/heads/main/setup-instructions/setup.md
+
+//Your AWS Region is: us-east-2
+//AWS experience: The new AWS experience
