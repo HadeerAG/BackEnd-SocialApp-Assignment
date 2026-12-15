@@ -8,3 +8,8 @@ export enum AvilabilityEnum{
     friends = "friends",
     public ="public"
 };
+
+export enum OnModelEnum{
+    post="Post",
+    Comment="Comment"
+}

@@ -9,6 +9,12 @@ export const Validation = (schema: SchemaType) => {
     const ResultError: string[] = [];
 
     for (const key of Object.keys(schema) as ReqType[]) {
+      if(req.file){
+        req.body.attachment = req.file
+      }
+      if(req.files){
+        req.body.attachments = req.files
+      }
       if (!schema[key]) continue;  // skip the next step
       const result = schema[key].safeParse(req[key]);
       if (!result.success) {

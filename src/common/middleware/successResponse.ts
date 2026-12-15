@@ -21,5 +21,5 @@ export const successResponse = (fn: Function) => {
             data
         });
     };
-};
+}; 
  */

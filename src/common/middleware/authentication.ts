@@ -1,13 +1,13 @@
 import jwt from "jsonwebtoken";
 import { ACCESS_TOKEN_SIGNITURE } from "../../config/config.service";
 import { NextFunction, Request, Response } from "express";
-import { AppError } from "../utilities/globalErrorHandeling.js";
-import { UserRepository } from "../../DB/repositories/user.repository.js";
-import { ProviderEnum } from "../enum/user.enum.js";
+import { AppError } from "../utilities/globalErrorHandeling";
+import { UserRepository } from "../../DB/repositories/user.repository";
+import { ProviderEnum } from "../enum/user.enum";
 import { JwtPayload } from './../../../node_modules/@types/jsonwebtoken/index.d';
-import { redisService } from "../service/redis.instance.js";
 import { HydratedDocument } from "mongoose";
-import { IUser } from "../../DB/models/user.model.js";
+import { IUser } from "../../DB/models/user.model";
+import { redisService } from "../service/redis.service";
 
 
 

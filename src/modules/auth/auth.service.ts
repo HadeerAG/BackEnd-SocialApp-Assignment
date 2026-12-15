@@ -1,18 +1,21 @@
 import jwt from "jsonwebtoken";
 import { NextFunction, Request, Response } from "express";
 import { IUser } from "../../DB/models/user.model";
-import { AppError } from "../../common/utilities/globalErrorHandeling.js";
-
-import { UserRepository } from "../../DB/repositories/user.repository.js";
+import { AppError } from "../../common/utilities/globalErrorHandeling";
+import { v2 as cloudinary } from "cloudinary";
+import { UserRepository } from "../../DB/repositories/user.repository";
 import { ACCESS_TOKEN_SIGNITURE, AUDIENCE, REFRESH_TOKEN_SIGNATURE, SALT_ROUND } from './../../config/config.service';
-import { Compare, Hash } from "../../common/security/hash.js";
-import { redisService } from "../../common/service/redis.service.js";
-import { sendEmailOtp } from "../users/user.helper.js";
+import { Compare, Hash } from "../../common/security/hash";
+import { redisService } from "../../common/service/redis.service";
+import { sendEmailOtp } from "../users/user.helper";
 import { OAuth2Client } from "google-auth-library";
-import { ProviderEnum } from "../../common/enum/user.enum.js";
+import { ProviderEnum } from "../../common/enum/user.enum";
 import { randomUUID } from "node:crypto";
-import { eventEmitter } from "../../common/utilities/event.js";
-import sendEmail, { generate_otp } from "../../common/service/sendEmail.js";
+import { eventEmitter } from "../../common/utilities/event";
+import sendEmail, { generate_otp } from "../../common/service/sendEmail";
+import { CloudinaryService } from "../../common/service/vercel.service";
+import { email_template } from "../../common/utilities/email.template.js";
+
 
 
 
@@ -46,7 +49,7 @@ class AuthService {
   await sendEmail({
     to: email,
     subject: "Confirm email",
-    html: `<h1>${otp}</h1>`
+    html: email_template({otp,otp_ttl:3, userName: fName})
   })
   })
   
@@ -143,7 +146,9 @@ throw new AppError("Invalid google token",400)
         fName: given_name??"",
         lName: family_name??"",
         email,
-        profileImage: picture??"",
+        profileImage: {
+          secure_url:picture??""
+        },
         isConfirmed: email_verified?? false,
         provider: ProviderEnum.google,
       }
@@ -294,6 +299,38 @@ const otp = await redisService.getValue(`otp::${email}`);
 res.status(200).json({ message: "Password resetted successfully" });
 
 };
+
+//================ Upload Profile Image ===============
+
+
+uploadProfileImage = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.file) throw new AppError("No file uploaded", 400);
+
+    const result = await CloudinaryService.uploadFile(req.file, {
+      folder:`social_media_app/users/${req.user._id}`
+  });
+
+    if (req.user.profileImage?.public_id) {
+      await cloudinary.uploader.destroy(req.user.profileImage.public_id);
+    }
+
+    req.user.profileImage = {
+      public_id: result.public_id,
+      secure_url: result.secure_url,
+    };
+    await req.user.save();
+
+    res.locals.response = {
+      statusCode: 200,
+      data: { profileImage: req.user.profileImage },
+    };
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 }
 
 export default new AuthService()

@@ -2,8 +2,7 @@ import * as z from "zod"
 import { Types } from "mongoose";
 
 export const generalRules ={
-id: z.string().refine((value)=> Types.ObjectId.isValid(value), {message : "Invalid id"
-
+id: z.string().refine((value)=> Types.ObjectId.isValid(value)?true:false, {message : "Invalid id"
 }),
 email : z.email(),
 file: z.object({
@@ -11,9 +10,9 @@ file: z.object({
         originalname:z.string(),
         encoding:z.string(),
         mimetype:z.string(),
-        path:z.string().optional,
-        destination:z.string().optional,
-        filename:z.string().optional,
+        path:z.string().optional(),
+        destination:z.string().optional(),
+        filename:z.string().optional(),
         size:z.number()
 
     },{error:"file is required"}),

@@ -6,22 +6,23 @@ export interface IPost {
   attachments: string[];
   createdBy: Types.ObjectId;
   folderId: string;
-  tags: Types.ObjectId[];
-  likes: Types.ObjectId[];
-  allowComment: allowEnum;
-  availability: AvilabilityEnum;
+  tags?: Types.ObjectId[];
+  likes?: Types.ObjectId[];
+  allowComment?: allowEnum;
+  availability?: AvilabilityEnum;
 }
 
 const PostSchema = new mongoose.Schema<IPost>(
   {
+    attachments: [String],
     content: {
       type: String,
       required: function (this: IPost) {
-        return !this?.attachments?.length;
+        return !this.attachments?.length;
       },
       trim: true,
     },
-    attachments: [String],
+
     folderId: { type: String, trim: true },
     createdBy: { type: Types.ObjectId, ref: "User", required: true },
     tags: [{ type: Types.ObjectId, ref: "User" }],
@@ -36,8 +37,17 @@ const PostSchema = new mongoose.Schema<IPost>(
   {
     timestamps: true,
     strictQuery: true,
+    toJSON:{virtuals:true},
+    toObject:{virtuals: true}
+    
   }
 );
+
+PostSchema.virtual("Comments",{
+  ref:"Comment",
+  localField:"_id",
+  foreignField:"postId"
+})
 
 export type PostDocument = HydratedDocument<IPost>
 const postModel = (mongoose.models.Post as mongoose.Model<IPost> )|| mongoose.model<IPost>("Post",PostSchema)
