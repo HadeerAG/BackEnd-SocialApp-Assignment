@@ -8,12 +8,15 @@ import { redisService } from "../../common/service/redis.service";
 import { HydratedDocument, Types } from "mongoose";
 import { randomUUID } from 'node:crypto';
 import { UploadApiResponse } from "cloudinary";
-import notificationService from "../../common/service/notification.service";
 import { allowEnum, AvilabilityEnum, OnModelEnum } from "../../common/enum/post.enum.js";
 import { CommentRepository } from "../../DB/repositories/comment.repository";
 import { PostAvailability } from "../../common/utilities/post.availability";
 import path from "node:path";
 import { IComment } from "../../DB/models/comment.model.js";
+import notificationServices from "../notification/notification.service.js";
+import { NotificationTargetEnum, NotificationTypeEnum } from "../../common/enum/notification.enum.js";
+import notificationService from "../../common/service/notification.service.js";
+
 
 class CommentService {
   private readonly cloudinaryService = CloudinaryService;
@@ -122,7 +125,7 @@ class CommentService {
       };
 
 
-       const comment = await this._commentRepo.create({ 
+       const [comment] = await this._commentRepo.create({ 
         data:{
           content,
           tags:mentions,
@@ -139,6 +142,19 @@ class CommentService {
         await this.cloudinaryService.deleteMany(attachments)
         throw new AppError("create post failed")
        } 
+
+      const recipient_id = doc!.createdBy;
+
+      await notificationServices.createNotification({
+        sender_id: req.user._id,
+        recipient_id,
+        type:
+        onModel === "Comment"? NotificationTypeEnum.reply:
+        NotificationTypeEnum.comment,
+        target_id: comment._id ,
+        target_model: NotificationTargetEnum.comment
+      })
+
 
        if(fcmTokens.length){
         await notificationService.sendNotifications({
@@ -332,9 +348,17 @@ class CommentService {
         await this.cloudinaryService.deleteMany(comment.attachments)
       }
 
-      await this._commentRepo.deleteOne({filter:{_id: commentId}})
+      const replies = await this._commentRepo.find({
+        filter:{refId: comment._id, onModel:OnModelEnum.Comment}
+      })
 
+      const ids = [comment._id, ...replies.map((r)=> r._id)];
 
+      await notificationServices.deleteByTargets(ids);
+
+      await this._commentRepo.deleteMany({filter:{_id:{$in:ids}}})
+
+    
       res.locals.response = {
       message:"Comment deleted successfully",
       statusCode: 200,

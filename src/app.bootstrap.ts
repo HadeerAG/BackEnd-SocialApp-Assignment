@@ -14,7 +14,10 @@ import { Readable } from 'stream';
 import notificationService from "./common/service/notification.service";
 import { GraphQLSchema, GraphQLObjectType, GraphQLString, GraphQLInt, GraphQLNonNull, GraphQLList, GraphQLEnumType } from "graphql"
 import { createHandler } from "graphql-http/lib/use/express"
-import commentRouter from "./modules/comments/comment.controller.js";
+import commentRouter from "./modules/comments/comment.controller";
+import {Server} from "socket.io"
+import notificationRouter from "./modules/notification/notification.controller.js";
+// import { decoded_and_fetch_user } from "./common/middleware/authentication.js";
 
 
 
@@ -48,7 +51,8 @@ await redisConnection.connectionRedis()
 app.use("/auth", authRouter)
 app.use("/user", userRouter)
 app.use("/posts",postRouter);
-app.use("/comments",commentRouter)
+app.use("/comments",commentRouter);
+app.use("/notification", notificationRouter);
 
 app.get("/upload",async (req:Request, res:Response, next:NextFunction)=>{
 
@@ -125,84 +129,117 @@ app.post("/send-notification",async(req:Request,res:Response)=> {
 } 
  });
 
-const users = [
-        { id: 1, name: "ahmed", age: 27, gender: "male" },
-        { id: 2, name: "omar", age: 20, gender: "male" },
-        { id: 3, name: "ali", age: 26, gender: "male" },
-        { id: 4, name: "sara", age: 23, gender: "female" },
-    ];
+// const users = [
+//         { id: 1, name: "ahmed", age: 27, gender: "male" },
+//         { id: 2, name: "omar", age: 20, gender: "male" },
+//         { id: 3, name: "ali", age: 26, gender: "male" },
+//         { id: 4, name: "sara", age: 23, gender: "female" },
+//     ];
 
-const UserType = new GraphQLObjectType({
-  name:"getUsers",
-  fields:{
-    id: { type: GraphQLInt },
-    name: { type: GraphQLString },
-    age: { type: GraphQLInt },
-    gender: { type: GraphQLString }
-  }
-})
+// const UserType = new GraphQLObjectType({
+//   name:"getUsers",
+//   fields:{
+//     id: { type: GraphQLInt },
+//     name: { type: GraphQLString },
+//     age: { type: GraphQLInt },
+//     gender: { type: GraphQLString }
+//   }
+// })
 
-const UserGender = new GraphQLEnumType({
-  name:"UserGender",
-  values:{
-    male: { value: "male" },
-    female: { value: "female" },
+// const UserGender = new GraphQLEnumType({
+//   name:"UserGender",
+//   values:{
+//     male: { value: "male" },
+//     female: { value: "female" },
 
-  }
-})
+//   }
+// })
 
-const schema = new GraphQLSchema({
-    query: new GraphQLObjectType({
-        name: "query",
-            fields: {
-                getUser: {
-                    type:UserType,
-                    description: "this is api to get specific user",
-                    args:{
-                      id:{type: new GraphQLNonNull(GraphQLInt)}
-                    },
-                    resolve: (parent,args) => {
-                      const {id}=args;
-                      return users.find((user)=>user.id == id);
-                    }
-                },
-                getUsers:{
-                  type: new GraphQLList(UserType),
-                  resolve:(parent,args)=>{
-                    return users;
-                  }
-                }
+// const schema = new GraphQLSchema({
+//     query: new GraphQLObjectType({
+//         name: "query",
+//             fields: {
+//                 getUser: {
+//                     type:UserType,
+//                     description: "this is api to get specific user",
+//                     args:{
+//                       id:{type: new GraphQLNonNull(GraphQLInt)}
+//                     },
+//                     resolve: (parent,args) => {
+//                       const {id}=args;
+//                       return users.find((user)=>user.id == id);
+//                     }
+//                 },
+//                 getUsers:{
+//                   type: new GraphQLList(UserType),
+//                   resolve:(parent,args)=>{
+//                     return users;
+//                   }
+//                 }
 
-            }
-        }),
-        mutation: new GraphQLObjectType({
-    name: "mutation",
-    fields: {
+//             }
+//         }),
+//         mutation: new GraphQLObjectType({
+//     name: "mutation",
+//     fields: {
 
-        createUser: {
-            type: UserType,
-            args: {
-                id: { type: new GraphQLNonNull(GraphQLInt) },
-                name: { type: new GraphQLNonNull(GraphQLString) },
-                age: { type: new GraphQLNonNull(GraphQLInt) },
-                gender: {
-                    type: new GraphQLNonNull(UserGender)
-                },
-            },
-            resolve: (parent, args) => {
-                const { id, name, age, gender } = args
-                const userExist = users.find(user => user.id == id)
-                if (userExist) throw new AppError("id already exist")
-                users.push({ id, name, age, gender })
-                return { id, name, age, gender }
-            }
-        }
-    }
-})
+//         createUser: {
+//             type: UserType,
+//             args: {
+//                 id: { type: new GraphQLNonNull(GraphQLInt) },
+//                 name: { type: new GraphQLNonNull(GraphQLString) },
+//                 age: { type: new GraphQLNonNull(GraphQLInt) },
+//                 gender: {
+//                     type: new GraphQLNonNull(UserGender)
+//                 },
+//             },
+//             resolve: (parent, args) => {
+//                 const { id, name, age, gender } = args
+//                 const userExist = users.find(user => user.id == id)
+//                 if (userExist) throw new AppError("id already exist")
+//                 users.push({ id, name, age, gender })
+//                 return { id, name, age, gender }
+//             }
+//         }
+//     }
+// })
 
-})
+// })
 
-app.use("/graphql", createHandler({ schema }))
+// app.use("/graphql", createHandler({ schema }))
+
+
+
+// const httpServer = app.listen(port, () => console.log(`Example app listening on port ${port}`))
+// const io = new Server(httpServer, {
+//   cors: {
+//     origin: "*"
+//   }
+// })
+
+// io.use(async (socket, next) => {
+//   try {
+//     const authorization = socket.handshake.auth.authorization || socket.handshake.headers.authorization
+//     const result = await decoded_and_fetch_user(authorization)
+//     const user = result?.data
+//     socket.data.user = user
+//     next()
+//   } catch (error: any) {
+//     console.log(error.message);
+//   }
+// })
+
+// io.on("connection", (socket) => {
+//   console.log(socket.id);
+//   console.log({ user: socket.data.user });
+
+//   socket.on("hi", (data) => {
+//     console.log({ data });
+//     socket.emit("hiBack", "hi from be")
+//   })
+// })
+
+
 
 app.use("{/*demo}",(req:Request,res:Response,next:NextFunction)=>{
   throw new AppError(`Url:${req.originalUrl} with method ${req.method} not found`, 404)
